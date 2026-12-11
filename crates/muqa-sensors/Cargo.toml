@@ -1,0 +1,13 @@
+[package]
+name = "muqa-sensors"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+chrono.workspace = true
+muqa-core = { path = "../muqa-core" }
+serde.workspace = true
+serde_json.workspace = true
+sysinfo.workspace = true
+ureq.workspace = true
+urlencoding.workspace = true
