@@ -1,0 +1,12 @@
+[package]
+name = "muqa-mcp"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+chrono.workspace = true
+dirs.workspace = true
+muqa-core = { path = "../../crates/muqa-core" }
+muqa-sensors = { path = "../../crates/muqa-sensors" }
+serde.workspace = true
+serde_json.workspace = true
