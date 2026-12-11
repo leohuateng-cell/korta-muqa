@@ -134,7 +134,9 @@ pub fn run_hardware_cpuid_experiments() -> Vec<LabExperimentResult> {
         .unwrap_or(1);
     let arch = std::env::consts::ARCH;
 
+    #[allow(unused_mut)]
     let mut supported_features: Vec<&'static str> = Vec::new();
+    #[allow(unused_mut)]
     let mut missing_features: Vec<&'static str> = Vec::new();
 
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
@@ -146,6 +148,22 @@ pub fn run_hardware_cpuid_experiments() -> Vec<LabExperimentResult> {
             ("AES-NI", std::is_x86_feature_detected!("aes")),
             ("FMA", std::is_x86_feature_detected!("fma")),
             ("SHA", std::is_x86_feature_detected!("sha")),
+        ];
+        for (name, present) in checks {
+            if present {
+                supported_features.push(name);
+            } else {
+                missing_features.push(name);
+            }
+        }
+    }
+
+    #[cfg(target_arch = "aarch64")]
+    {
+        let checks: [(&'static str, bool); 3] = [
+            ("NEON", std::arch::is_aarch64_feature_detected!("neon")),
+            ("AES", std::arch::is_aarch64_feature_detected!("aes")),
+            ("SHA2", std::arch::is_aarch64_feature_detected!("sha2")),
         ];
         for (name, present) in checks {
             if present {
@@ -175,7 +193,7 @@ pub fn run_hardware_cpuid_experiments() -> Vec<LabExperimentResult> {
 
     if supported_features
         .iter()
-        .any(|f| matches!(*f, "SSE4.2" | "AVX" | "AVX2"))
+        .any(|f| matches!(*f, "SSE4.2" | "AVX" | "AVX2" | "NEON"))
     {
         facts.push(FactAssertion {
             subject: "CPU".to_string(),
@@ -194,7 +212,7 @@ pub fn run_hardware_cpuid_experiments() -> Vec<LabExperimentResult> {
     }
 
     for &feat in &supported_features {
-        let feat_cat = if matches!(feat, "AES-NI" | "SHA") {
+        let feat_cat = if matches!(feat, "AES-NI" | "AES" | "SHA" | "SHA2") {
             "security"
         } else {
             "hardware"

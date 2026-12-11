@@ -1200,13 +1200,8 @@ pub(crate) fn is_calendar_year_noise(lower: &str) -> bool {
     }
 
     // Reject standalone Roman-numeral centuries like "xxi век" / "21st century"
-    if (lower.ends_with(" век") || lower.ends_with(" века") || lower.ends_with(" century"))
+    (lower.ends_with(" век") || lower.ends_with(" века") || lower.ends_with(" century"))
         && lower.split_whitespace().count() <= 3
-    {
-        return true;
-    }
-
-    false
 }
 
 /// Trim an extracted object clause to its concise core noun phrase without losing real RU/EN definitions.
