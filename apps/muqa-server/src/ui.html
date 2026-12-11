@@ -1,0 +1,2616 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>KORTA-MUQA — Локальная память и проверка фактов</title>
+<style>
+  :root {
+    --bg: #09090b;
+    --surface: #111113;
+    --surface-2: #16161a;
+    --hover: #1b1b20;
+    --border: #232329;
+    --border-strong: #34343d;
+    --ink: #f4f4f5;
+    --ink-2: #a1a1aa;
+    --ink-3: #71717a;
+    --accent: #f4f4f5;
+    --accent-ink: #09090b;
+    --green: #22c55e;
+    --green-soft: rgba(34, 197, 94, 0.12);
+    --sky: #38bdf8;
+    --sky-soft: rgba(56, 189, 248, 0.12);
+    --amber: #eab308;
+    --amber-soft: rgba(234, 179, 8, 0.12);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.12);
+    --radius: 6px;
+    --font-sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  a { color: var(--ink); text-decoration: none; }
+  button, input, textarea { font-family: inherit; }
+  button:focus:not(:focus-visible) { outline: none; }
+  button:focus-visible, input:focus-visible {
+    outline: 1.5px solid #a1a1aa;
+    outline-offset: 2px;
+  }
+
+  /* ---------- Top Header (56px, clean, balanced edges) ---------- */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: 56px;
+    background: rgba(9, 9, 11, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1180px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .brand-mark {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+    color: var(--ink);
+  }
+  .brand-name {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--ink);
+  }
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 11.5px;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ink-3);
+  }
+  .status-dot.active { background: var(--green); }
+  .status-dot.busy { background: var(--sky); }
+  .status-dot.dream { background: var(--amber); }
+
+  /* Center Navigation */
+  .nav-tabs {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    gap: 4px;
+  }
+  .nav-tab {
+    position: relative;
+    height: 100%;
+    padding: 0 14px;
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 0.14s ease;
+  }
+  .nav-tab:hover { color: var(--ink); }
+  .nav-tab.active { color: var(--ink); }
+  .nav-tab.active::after {
+    content: "";
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: -1px;
+    height: 1.5px;
+    background: var(--ink);
+  }
+
+  /* Right Controls (1 Primary CTA + 1 Quiet Actions Menu) */
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--hover);
+    border-color: var(--border-strong);
+  }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: #ffffff;
+    border-color: #ffffff;
+  }
+  .btn-danger {
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.35);
+    background: rgba(239, 68, 68, 0.08);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(239, 68, 68, 0.55);
+  }
+  .btn-sm { height: 28px; padding: 0 10px; font-size: 12px; }
+  .btn-ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--ink-2);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    color: var(--ink);
+    background: var(--hover);
+    border-color: transparent;
+  }
+
+  /* Dropdown Menu */
+  .dropdown-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 248px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 6px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+    display: none;
+    z-index: 60;
+  }
+  .dropdown-menu.open { display: block; }
+  .menu-section {
+    padding: 6px 8px 4px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-3);
+  }
+  .menu-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 8px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ink);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .menu-item:hover { background: var(--hover); }
+  .menu-item.danger { color: #fca5a5; }
+  .menu-item .meta { font-size: 11.5px; color: var(--ink-3); }
+  .menu-sep { height: 1px; background: var(--border); margin: 5px 0; }
+  .speed-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 4px 6px 6px;
+  }
+  .speed-opt {
+    height: 26px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--ink-2);
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .speed-opt.active {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+    font-weight: 600;
+  }
+
+  /* ---------- Views ---------- */
+  .view { display: none; }
+  .view.active { display: block; }
+  .wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 36px 24px 72px;
+  }
+
+  /* ---------- Overview View (Clean, Calm, Editorial) ---------- */
+  .hero-block {
+    margin-bottom: 32px;
+  }
+  .hero-title {
+    margin: 0 0 8px;
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.22;
+    color: var(--ink);
+  }
+  .hero-sub {
+    margin: 0 0 22px;
+    font-size: 14.5px;
+    color: var(--ink-2);
+    max-width: 760px;
+  }
+
+  /* Unified Search & Verify Bar */
+  .query-bar {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .query-input {
+    flex: 1;
+    height: 42px;
+    padding: 0 14px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.14s ease;
+  }
+  .query-input::placeholder { color: var(--ink-3); }
+  .query-input:focus { border-color: var(--border-strong); }
+  .query-bar .btn { height: 42px; padding: 0 16px; }
+
+  /* Result Card */
+  .result-card {
+    margin-top: 14px;
+    padding: 18px 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    display: none;
+  }
+  .result-card.visible { display: block; }
+  .result-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .result-answer {
+    font-size: 14.5px;
+    line-height: 1.6;
+    color: var(--ink);
+    margin: 0 0 12px;
+    white-space: pre-line;
+  }
+  .proof-list {
+    margin: 0;
+    padding: 12px 0 0;
+    border-top: 1px solid var(--border);
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .proof-item {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--ink-2);
+    flex-wrap: wrap;
+  }
+  .proof-stmt { color: var(--ink); }
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--ink-2);
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color 0.14s ease, color 0.14s ease;
+  }
+  .chip:hover { border-color: var(--border-strong); color: var(--ink); }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    color: var(--ink-2);
+    background: var(--bg);
+  }
+  .badge.verified { color: #86efac; border-color: rgba(34, 197, 94, 0.3); background: var(--green-soft); }
+  .badge.strong { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.3); background: var(--sky-soft); }
+  .badge.hypothesis { color: #fde047; border-color: rgba(234, 179, 8, 0.3); background: var(--amber-soft); }
+  .badge.conflict { color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); background: var(--red-soft); }
+
+  /* 4 Quiet Metrics Strip */
+  .metrics-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 36px;
+  }
+  .metric-cell {
+    padding: 18px 20px;
+    border-right: 1px solid var(--border);
+  }
+  .metric-cell:first-child { padding-left: 0; }
+  .metric-cell:last-child { border-right: 0; }
+  .metric-label {
+    font-size: 12px;
+    color: var(--ink-3);
+    margin-bottom: 4px;
+  }
+  .metric-val {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .metric-note {
+    font-size: 12px;
+    color: var(--ink-3);
+    margin-top: 2px;
+  }
+
+  /* 2-Column Editorial Overview Grid */
+  .overview-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 36px;
+    align-items: start;
+  }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .section-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .section-meta {
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+
+  /* Domain Cards */
+  .domain-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .domain-card {
+    padding: 16px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color 0.14s ease;
+  }
+  .domain-card:hover { border-color: var(--border-strong); }
+  .domain-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .domain-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .domain-count {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  .domain-facts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .domain-facts li {
+    font-size: 12.5px;
+    color: var(--ink-2);
+    padding-left: 10px;
+    border-left: 1.5px solid var(--border-strong);
+    line-height: 1.45;
+  }
+  .domain-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: auto;
+    padding-top: 4px;
+  }
+  .tag-link {
+    font-size: 11.5px;
+    color: var(--ink-3);
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    cursor: pointer;
+    max-width: 175px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tag-link:hover { color: var(--ink); border-color: var(--border-strong); }
+
+  /* Right Editorial Rail */
+  .side-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .clean-list {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--border);
+  }
+  .clean-row {
+    padding: 11px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .clean-row-title {
+    color: var(--ink);
+    font-weight: 500;
+    margin-bottom: 3px;
+  }
+  .clean-row-sub {
+    font-size: 12.5px;
+    color: var(--ink-3);
+    line-height: 1.45;
+  }
+  .exp-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12.5px;
+  }
+  .exp-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin-top: 6px;
+    flex: 0 0 6px;
+    background: var(--green);
+  }
+  .exp-dot.warn { background: var(--amber); }
+
+  /* Source Trust Bars */
+  .trust-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12.5px;
+  }
+  .trust-host {
+    width: 150px;
+    color: var(--ink-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+  }
+  .trust-bar {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .trust-fill {
+    height: 100%;
+    background: var(--ink-2);
+    border-radius: 2px;
+  }
+  .trust-pct {
+    width: 40px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    font-size: 12px;
+  }
+
+  /* Empty State */
+  .empty-box {
+    padding: 36px 24px;
+    border-radius: var(--radius);
+    border: 1px dashed var(--border-strong);
+    background: var(--surface);
+    text-align: center;
+  }
+  .empty-box h3 {
+    margin: 0 0 8px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .empty-box p {
+    margin: 0 auto 18px;
+    max-width: 460px;
+    color: var(--ink-2);
+    font-size: 13.5px;
+  }
+
+  /* Collapsible Activity Drawer at bottom of Overview */
+  .disclosure {
+    margin-top: 36px;
+    border-top: 1px solid var(--border);
+    padding-top: 18px;
+  }
+  .disclosure-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 8px 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .disclosure-btn:hover { color: var(--ink); }
+  .disclosure-body {
+    display: none;
+    margin-top: 14px;
+  }
+  .disclosure-body.open { display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px; }
+  .log-box {
+    max-height: 280px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: 10px 14px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+  }
+  .log-line {
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(35, 35, 41, 0.6);
+    color: var(--ink-2);
+  }
+  .log-line:last-child { border-bottom: 0; }
+  .log-time { color: var(--ink-3); margin-right: 8px; }
+  .log-line.conflict { color: #fca5a5; }
+
+  /* ---------- Graph View (Full-Bleed Precision Canvas) ---------- */
+  .graph-stage {
+    position: relative;
+    width: 100%;
+    height: calc(100vh - 56px);
+    background: var(--bg);
+    overflow: hidden;
+  }
+  #graphCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+  #graphCanvas:active { cursor: grabbing; }
+  .graph-overlay-tl {
+    position: absolute;
+    top: 16px;
+    left: 20px;
+    width: 300px;
+    z-index: 10;
+  }
+  .graph-search {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-strong);
+    background: rgba(17, 17, 19, 0.92);
+    backdrop-filter: blur(8px);
+    color: var(--ink);
+    font-size: 13px;
+    outline: none;
+  }
+  .graph-search::placeholder { color: var(--ink-3); }
+  .search-results {
+    margin-top: 6px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-strong);
+    background: rgba(17, 17, 19, 0.96);
+    max-height: 260px;
+    overflow-y: auto;
+    display: none;
+  }
+  .search-results.open { display: block; }
+  .search-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    font-size: 12.5px;
+  }
+  .search-item:last-child { border-bottom: 0; }
+  .search-item:hover { background: var(--hover); }
+  .graph-overlay-bl {
+    position: absolute;
+    bottom: 18px;
+    left: 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: rgba(17, 17, 19, 0.9);
+    font-size: 12px;
+    color: var(--ink-2);
+    z-index: 10;
+  }
+  .legend-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+  .graph-overlay-br {
+    position: absolute;
+    bottom: 18px;
+    right: 20px;
+    display: flex;
+    gap: 6px;
+    z-index: 10;
+  }
+  .graph-tooltip {
+    position: absolute;
+    pointer-events: none;
+    padding: 7px 10px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-strong);
+    background: rgba(17, 17, 19, 0.96);
+    color: var(--ink);
+    font-size: 12px;
+    display: none;
+    z-index: 15;
+    max-width: 260px;
+  }
+
+  /* ---------- Connect & Playground View (Clean Developer Docs Style) ---------- */
+  .connect-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 36px;
+  }
+  .panel-card {
+    padding: 20px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .panel-card h3 {
+    margin: 0 0 6px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .panel-card p.desc {
+    margin: 0 0 16px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+  .field-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .field-label {
+    font-size: 12px;
+    color: var(--ink-2);
+    font-weight: 500;
+  }
+  .text-input {
+    width: 100%;
+    height: 36px;
+    padding: 0 11px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 13.5px;
+    outline: none;
+  }
+  .text-input:focus { border-color: var(--border-strong); }
+  .inline-split {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    align-items: end;
+  }
+  .demo-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .text-link {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 12px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .text-link:hover { color: var(--ink); }
+  .out-box {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    font-size: 13px;
+    display: none;
+  }
+  .out-box.visible { display: block; }
+  .out-box.alert {
+    border-color: rgba(239, 68, 68, 0.45);
+    background: rgba(239, 68, 68, 0.08);
+  }
+
+  /* Code Tabs */
+  .code-shell {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+  .code-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    height: 40px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+  .code-tabs {
+    display: flex;
+    gap: 4px;
+  }
+  .code-tab {
+    height: 28px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .code-tab.active {
+    background: var(--bg);
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .code-pre {
+    margin: 0;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: #e4e4e7;
+    background: var(--bg);
+  }
+
+  .tools-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .tools-table th, .tools-table td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tools-table th {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-3);
+    font-weight: 600;
+  }
+  .tools-table td code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink);
+  }
+  .tools-table td:last-child { color: var(--ink-2); }
+
+  /* ---------- Slide-Over Concept Inspector Drawer ---------- */
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.48);
+    z-index: 70;
+    display: none;
+  }
+  .drawer-backdrop.open { display: block; }
+  .drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 420px;
+    max-width: 94vw;
+    height: 100vh;
+    background: var(--surface);
+    border-left: 1px solid var(--border-strong);
+    z-index: 80;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 0.18s ease;
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .drawer-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink);
+    word-break: break-word;
+  }
+  .drawer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 20px 28px;
+  }
+  .meter-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 14px 0 18px;
+  }
+  .meter-box {
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .meter-label { font-size: 11.5px; color: var(--ink-3); }
+  .meter-num { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+  /* Mission Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 90;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 460px;
+    max-width: 100%;
+    padding: 22px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+  }
+  .modal h3 { margin: 0 0 6px; font-size: 16px; }
+  .modal p { margin: 0 0 14px; font-size: 13px; color: var(--ink-2); }
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    z-index: 100;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+    transition: opacity 0.16s ease, transform 0.16s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 960px) {
+    .metrics-strip { grid-template-columns: repeat(2, 1fr); }
+    .metric-cell { border-bottom: 1px solid var(--border); padding: 14px 12px; }
+    .overview-grid, .connect-grid, .domain-grid, .disclosure-body.open { grid-template-columns: 1fr; }
+    .query-bar { flex-direction: column; }
+    .status-pill { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <circle cx="12" cy="12" r="3"></circle>
+        <line x1="12" y1="3" x2="12" y2="9"></line>
+        <line x1="12" y1="15" x2="12" y2="21"></line>
+        <line x1="3" y1="12" x2="9" y2="12"></line>
+        <line x1="15" y1="12" x2="21" y2="12"></line>
+      </svg>
+      <span class="brand-name">KORTA-MUQA</span>
+      <span class="status-pill" id="statusPill">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="statusText">Ожидание</span>
+      </span>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Разделы">
+      <button class="nav-tab active" data-view="overview" id="tabOverview">Обзор</button>
+      <button class="nav-tab" data-view="graph" id="tabGraph">Граф</button>
+      <button class="nav-tab" data-view="connect" id="tabConnect">Подключение</button>
+    </nav>
+
+    <div class="top-actions">
+      <button class="btn btn-primary" id="btnQuickRemember">Добавить факт</button>
+      <button class="btn" id="btnMenu" aria-haspopup="true" aria-expanded="false">
+        Управление
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+      </button>
+
+      <div class="dropdown-menu" id="actionsMenu" role="menu">
+        <div class="menu-section">Память</div>
+        <button class="menu-item" id="actDream">Цикл сна <span class="meta">консолидация</span></button>
+        <button class="menu-item" id="actMission">Направить фокус <span class="meta" id="menuMissionMeta">весь мир</span></button>
+        <div class="menu-sep"></div>
+        <div class="menu-section">Автономный режим (демо)</div>
+        <button class="menu-item" id="btnToggleRun">Запустить сеть <span class="meta" id="menuWebMeta">выкл</span></button>
+        <button class="menu-item" id="actScanPc">Сканировать ПК <span class="meta">только чтение</span></button>
+        <button class="menu-item" id="actRunLab">Провести опыты <span class="meta">CPUID / DNS</span></button>
+        <div class="speed-row">
+          <button class="speed-opt" data-speed="overdrive">x5</button>
+          <button class="speed-opt" data-speed="turbo">x3</button>
+          <button class="speed-opt" data-speed="calm">x1</button>
+        </div>
+        <div class="menu-sep"></div>
+        <button class="menu-item danger" id="actReset">Сбросить базу в 0</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ==================== VIEW 1: OVERVIEW ==================== -->
+<main class="view active" id="view-overview">
+  <div class="wrap">
+    <section class="hero-block">
+      <h1 class="hero-title">Долговременная память и проверка фактов</h1>
+      <p class="hero-sub" id="heroSummary">Локальный движок на Rust без нагрузки на видеокарту. Запоминает факты, связывает знания и выявляет противоречия.</p>
+
+      <form class="query-bar" id="askForm">
+        <input
+          type="text"
+          class="query-input"
+          id="askInput"
+          placeholder="Спросите память (например: что такое DNS?) или введите утверждение для проверки..."
+          autocomplete="off"
+        />
+        <button type="submit" class="btn btn-primary" id="btnAskMem">Найти в памяти</button>
+        <button type="button" class="btn" id="btnVerifyWeb">Проверить по сети</button>
+      </form>
+
+      <div class="result-card" id="askResult"></div>
+    </section>
+
+    <section class="metrics-strip" aria-label="Ключевые показатели">
+      <div class="metric-cell">
+        <div class="metric-label">Понятия в памяти</div>
+        <div class="metric-val" id="mConcepts">0</div>
+        <div class="metric-note" id="mRelationsNote">0 связей</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-label">Подтверждено фактов</div>
+        <div class="metric-val" id="mVerified">0</div>
+        <div class="metric-note" id="mHypNote">0 гипотез</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-label">Выводы и циклы сна</div>
+        <div class="metric-val" id="mInferred">0</div>
+        <div class="metric-note" id="mDreamsNote">0 циклов сна</div>
+      </div>
+      <div class="metric-cell">
+        <div class="metric-label">Открытые противоречия</div>
+        <div class="metric-val" id="mConflicts">0</div>
+        <div class="metric-note" id="mSpeedNote">0% GPU</div>
+      </div>
+    </section>
+
+    <div id="conflictsBanner" style="display:none; margin-bottom:28px; padding:16px 20px; border-radius:6px; border:1px solid rgba(239,68,68,0.38); background:rgba(239,68,68,0.06);">
+      <div class="section-head" style="margin-bottom:10px;">
+        <h2 class="section-title" style="color:#fca5a5;">Обнаруженные противоречия</h2>
+        <span class="section-meta" id="conflictsBannerMeta"></span>
+      </div>
+      <div class="clean-list" id="conflictsBannerList" style="border-top-color:rgba(239,68,68,0.2);"></div>
+    </div>
+
+    <div id="overviewEmpty" class="empty-box" style="display:none; text-align:left; padding:28px;">
+      <h3 style="margin-bottom:6px;">База памяти готова к работе</h3>
+      <p style="margin:0 0 20px; max-width:none;">Подключите KORTA-MUQA к своему ИИ-агенту или проверьте детектор противоречий за 10 секунд.</p>
+      <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px;">
+        <div class="domain-card">
+          <div class="domain-name">01 · Подключить к ИИ</div>
+          <div class="clean-row-sub">4 строки JSON для Claude Code, Cursor, Antigravity или Windsurf.</div>
+          <div style="margin-top:auto; padding-top:8px;"><button class="btn btn-primary btn-sm" id="btnEmptyConnect">Открыть конфиг MCP</button></div>
+        </div>
+        <div class="domain-card">
+          <div class="domain-name">02 · Проверить детектор</div>
+          <div class="clean-row-sub">Сохраните факт и попробуйте ввести противоречие — ответ за 1 мс.</div>
+          <div style="margin-top:auto; padding-top:8px;"><button class="btn btn-sm" id="btnEmptyDemo">Открыть тест</button></div>
+        </div>
+        <div class="domain-card">
+          <div class="domain-name">03 · Быстрый демо-старт</div>
+          <div class="clean-row-sub">Безопасное сканирование ПК (только чтение) для наполнения графа.</div>
+          <div style="margin-top:auto; padding-top:8px;"><button class="btn btn-sm" id="btnEmptyScan">Сканировать ПК</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="overview-grid" id="overviewContent">
+      <div>
+        <div class="section-head">
+          <h2 class="section-title">Сферы знаний</h2>
+          <span class="section-meta" id="domainsMeta"></span>
+        </div>
+        <div class="domain-grid" id="domainsGrid"></div>
+      </div>
+
+      <aside class="side-stack">
+        <div>
+          <div class="section-head">
+            <h2 class="section-title">Выводы и аналогии</h2>
+            <span class="section-meta" id="insightsMeta"></span>
+          </div>
+          <div class="clean-list" id="insightsList"></div>
+        </div>
+
+        <div>
+          <div class="section-head">
+            <h2 class="section-title">Проверка фактов делом</h2>
+            <button class="btn btn-sm btn-ghost" id="btnInlineLab">Обновить</button>
+          </div>
+          <div class="clean-list" id="experimentsList"></div>
+        </div>
+
+        <div>
+          <div class="section-head">
+            <h2 class="section-title">Надёжность источников</h2>
+            <span class="section-meta">по перекрёстным проверкам</span>
+          </div>
+          <div id="trustList"></div>
+        </div>
+      </aside>
+    </div>
+
+    <section class="disclosure">
+      <button class="disclosure-btn" id="btnToggleLog" aria-expanded="false">
+        <span id="logToggleLabel">Журнал событий и очередь изучения</span>
+        <span id="logToggleArrow">Показать</span>
+      </button>
+      <div class="disclosure-body" id="logDrawerBody">
+        <div>
+          <div class="section-head">
+            <h3 class="section-title" style="font-size:13.5px;">Последние события</h3>
+          </div>
+          <div class="log-box" id="thoughtsLog"></div>
+        </div>
+        <div>
+          <div class="section-head">
+            <h3 class="section-title" style="font-size:13.5px;">Следующие темы в очереди</h3>
+            <span class="section-meta" id="missionInlineBadge"></span>
+          </div>
+          <div class="clean-list" id="curiosityList"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- ==================== VIEW 2: FULL-BLEED GRAPH ==================== -->
+<section class="view" id="view-graph">
+  <div class="graph-stage">
+    <canvas id="graphCanvas"></canvas>
+
+    <div class="graph-overlay-tl">
+      <input
+        type="text"
+        class="graph-search"
+        id="graphSearch"
+        placeholder="Поиск по всей базе понятий..."
+        autocomplete="off"
+      />
+      <div class="search-results" id="graphSearchResults"></div>
+    </div>
+
+    <div class="graph-overlay-bl">
+      <span><span class="legend-dot" style="background:#22c55e;"></span>Факт</span>
+      <span><span class="legend-dot" style="background:#38bdf8;"></span>Убеждение</span>
+      <span><span class="legend-dot" style="background:#eab308;"></span>Гипотеза</span>
+      <span><span class="legend-dot" style="background:#ef4444;"></span>Противоречие</span>
+      <span id="graphCountLabel" style="color:var(--ink-3); margin-left:4px;"></span>
+    </div>
+
+    <div class="graph-overlay-br">
+      <button class="btn btn-sm" id="btnZoomIn">+</button>
+      <button class="btn btn-sm" id="btnZoomOut">-</button>
+      <button class="btn btn-sm" id="btnZoomReset">Центр</button>
+    </div>
+
+    <div class="graph-tooltip" id="graphTooltip"></div>
+  </div>
+</section>
+
+<!-- ==================== VIEW 3: CONNECT & PLAYGROUND ==================== -->
+<section class="view" id="view-connect">
+  <div class="wrap">
+    <div class="hero-block" style="margin-bottom:28px;">
+      <h1 class="hero-title">Подключение к ИИ-агентам</h1>
+      <p class="hero-sub">Подключите KORTA-MUQA через MCP или REST API, чтобы агент помнил контекст проектов между сессиями и автоматически ловил противоречия.</p>
+    </div>
+
+    <div class="connect-grid">
+      <div class="panel-card">
+        <h3>Запомнить факт или правило</h3>
+        <p class="desc">Запишите утверждение. Если оно противоречит ранее сохранённому факту, движок сразу вернёт предупреждение.</p>
+        <form id="pgRememberForm">
+          <div class="field-row">
+            <label class="field-label" for="pgRememberText">Утверждение</label>
+            <input type="text" class="text-input" id="pgRememberText" placeholder="Например: SmartStock использует PostgreSQL" autocomplete="off" />
+          </div>
+          <div class="inline-split">
+            <div class="field-row" style="margin-bottom:0;">
+              <label class="field-label" for="pgScope">Проект (область памяти)</label>
+              <input type="text" class="text-input" id="pgScope" value="my-project" autocomplete="off" />
+            </div>
+            <button type="submit" class="btn btn-primary" id="btnPgRemember" style="height:36px;">Запомнить</button>
+          </div>
+        </form>
+        <div class="demo-links">
+          <button type="button" class="text-link" id="demoStep1">Пример 1: сохранить факт</button>
+          <button type="button" class="text-link" id="demoStep2">Пример 2: ввести противоречие</button>
+          <button type="button" class="text-link" id="demoStep3">Пример 3: проверить память</button>
+        </div>
+        <div class="out-box" id="pgRememberOut"></div>
+      </div>
+
+      <div class="panel-card">
+        <h3>Вспомнить память</h3>
+        <p class="desc">Гибридный поиск по ключевым словам и 4096-битным ассоциациям с выводом доказательств и конфликтов.</p>
+        <form id="pgRecallForm">
+          <div class="field-row">
+            <label class="field-label" for="pgRecallQuery">Запрос</label>
+            <input type="text" class="text-input" id="pgRecallQuery" placeholder="Например: какая база у SmartStock?" autocomplete="off" />
+          </div>
+          <div class="inline-split">
+            <div class="field-row" style="margin-bottom:0;">
+              <label class="field-label" for="pgRecallScope">Фильтр проекта (необязательно)</label>
+              <input type="text" class="text-input" id="pgRecallScope" value="my-project" autocomplete="off" />
+            </div>
+            <button type="submit" class="btn btn-primary" id="btnPgRecall" style="height:36px;">Найти</button>
+          </div>
+        </form>
+        <div class="out-box" id="pgRecallOut"></div>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <h2 class="section-title">Конфигурация подключения</h2>
+      <span class="section-meta">Общая локальная база SQLite WAL — обновления видны в реальном времени</span>
+    </div>
+
+    <div class="code-shell">
+      <div class="code-bar">
+        <div class="code-tabs">
+          <button class="code-tab active" data-code="mcp">MCP (Claude / Cursor / Antigravity)</button>
+          <button class="code-tab" data-code="curl">REST API (curl)</button>
+          <button class="code-tab" data-code="python">Python</button>
+        </div>
+        <button class="btn btn-sm" id="btnCopyCode">Копировать</button>
+      </div>
+      <pre class="code-pre" id="codePreview"></pre>
+    </div>
+
+    <div class="section-head">
+      <h2 class="section-title">Инструменты MCP (7)</h2>
+      <span class="section-meta">Доступны агенту сразу после подключения</span>
+    </div>
+
+    <div class="panel-card" style="padding: 4px 16px;">
+      <table class="tools-table">
+        <thead>
+          <tr>
+            <th>Инструмент</th>
+            <th>Назначение</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><code>muqa_remember</code></td><td>Сохраняет факт или правило с привязкой к проекту и мгновенной проверкой противоречий.</td></tr>
+          <tr><td><code>muqa_recall</code></td><td>Находит релевантные знания, доказательства и конфликты за миллисекунды.</td></tr>
+          <tr><td><code>muqa_check_truth</code></td><td>Проверяет утверждение по локальной базе и при необходимости по открытым источникам.</td></tr>
+          <tr><td><code>muqa_contradictions</code></td><td>Возвращает список всех неразрешённых противоречий в памяти.</td></tr>
+          <tr><td><code>muqa_dream</code></td><td>Запускает цикл сна: очистку слабых гипотез, логический вывод и поиск аналогий.</td></tr>
+          <tr><td><code>muqa_digest</code></td><td>Формирует структурированную сводку по сферам знаний, выводам и источникам.</td></tr>
+          <tr><td><code>muqa_forget</code></td><td>Удаляет устаревшее понятие и связанные с ним записи из базы.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SLIDE-OVER INSPECTOR DRAWER ==================== -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="nodeDrawer" aria-hidden="true">
+  <div class="drawer-head">
+    <h3 class="drawer-title" id="drawerTitle">Понятие</h3>
+    <button class="btn btn-sm btn-ghost" id="btnCloseDrawer">Закрыть</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<!-- ==================== QUICK REMEMBER MODAL ==================== -->
+<div class="modal-backdrop" id="rememberModal">
+  <div class="modal">
+    <h3>Добавить факт в память</h3>
+    <p>Введите правило, решение или факт проекта. Если он противоречит сохранённым ранее данным, движок сразу предупредит.</p>
+    <form id="quickRememberForm">
+      <div class="field-row">
+        <label class="field-label" for="qrText">Утверждение</label>
+        <input type="text" class="text-input" id="qrText" placeholder="Например: Сервис оплаты использует PostgreSQL" autocomplete="off" />
+      </div>
+      <div class="field-row">
+        <label class="field-label" for="qrScope">Проект (область памяти)</label>
+        <input type="text" class="text-input" id="qrScope" value="default" autocomplete="off" />
+      </div>
+      <div class="out-box" id="qrOut"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="btnQrCancel">Закрыть</button>
+        <button type="submit" class="btn btn-primary" id="btnQrSubmit">Сохранить</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== MISSION FOCUS MODAL ==================== -->
+<div class="modal-backdrop" id="missionModal">
+  <div class="modal">
+    <h3>Направить фокус изучения</h3>
+    <p>Укажите через запятую ключевые темы (например: <em>физика, нейросети, безопасность</em>), чтобы приоритезировать их в очереди, или оставьте поле пустым для свободного режима.</p>
+    <input type="text" class="text-input" id="missionInput" placeholder="физика, нейросети, криптография..." />
+    <div class="modal-actions">
+      <button class="btn" id="btnMissionClear">Весь мир</button>
+      <button class="btn" id="btnMissionCancel">Отмена</button>
+      <button class="btn btn-primary" id="btnMissionSave">Применить</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const STATE = {
+    view: "overview",
+    codeTab: "mcp",
+    mode: "Dormant",
+    speedMode: "overdrive",
+    activeMission: null,
+    mcpPath: "/absolute/path/to/korta-muqa/target/release/muqa-mcp",
+    snapshot: null,
+    digest: null,
+    stateData: null,
+    actionBusy: false,
+    logOpen: false,
+    selectedNodeId: null,
+    lastDigestTs: 0,
+    resetConfirm: false,
+  };
+
+  const PRED_RU = {
+    IsA: "является",
+    PartOf: "часть",
+    Uses: "использует",
+    Causes: "вызывает",
+    ConnectsTo: "связан с",
+    RunsOn: "работает на",
+    MeasuredAs: "измерено как",
+    RelatedTo: "связано с",
+    Contradicts: "противоречит",
+  };
+
+  const STATUS_META = {
+    VerifiedFact: { label: "Подтверждено", cls: "verified", color: "#22c55e" },
+    StrongBelief: { label: "Надёжно", cls: "strong", color: "#38bdf8" },
+    Hypothesis: { label: "Гипотеза", cls: "hypothesis", color: "#eab308" },
+    ContestedConflict: { label: "Противоречие", cls: "conflict", color: "#ef4444" },
+    Refuted: { label: "Опровергнуто", cls: "conflict", color: "#ef4444" },
+  };
+
+  const MODE_RU = {
+    Dormant: "Ожидание",
+    ScanningHost: "Сканирование ПК",
+    ExploringWeb: "В сети",
+    Dreaming: "Цикл сна",
+    Paused: "Пауза",
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function escapeHtml(raw) {
+    return String(raw == null ? "" : raw)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function fmtNum(n) {
+    return Number(n || 0).toLocaleString("ru-RU");
+  }
+
+  function fmtPct(v) {
+    const num = Number(v);
+    if (!Number.isFinite(num)) return "0%";
+    return Math.round(Math.max(0, Math.min(1, num)) * 100) + "%";
+  }
+
+  function statusMeta(st) {
+    return STATUS_META[st] || STATUS_META.Hypothesis;
+  }
+
+  function predRu(p) {
+    return PRED_RU[p] || String(p || "связано с");
+  }
+
+  function sourceLabel(uri) {
+    const s = String(uri || "");
+    if (s.startsWith("host://") || s.startsWith("local://")) return "Локальный ПК";
+    if (s.startsWith("experiment://")) return "Живой опыт";
+    if (s.startsWith("nars://") || s.startsWith("dream://")) return "Логический вывод";
+    if (s.startsWith("agent://")) return "Память агента";
+    if (s.includes("ru.wikipedia.org")) return "Wikipedia RU";
+    if (s.includes("en.wikipedia.org")) return "Wikipedia EN";
+    if (s.includes("wikidata.org")) return "Wikidata";
+    if (s.includes("openalex.org")) return "OpenAlex";
+    if (s.includes("arxiv.org")) return "arXiv";
+    if (s.includes("ietf.org")) return "IETF RFC";
+    if (s.includes("github.com")) return "GitHub";
+    try {
+      return new URL(s).hostname.replace(/^www\./, "");
+    } catch {
+      return s.slice(0, 28);
+    }
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  async function apiGet(url) {
+    const res = await fetch(url, { cache: "no-store" });
+    return await res.json();
+  }
+
+  async function apiPost(url, body) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+    return data;
+  }
+
+  /* ---------- Code Snippets (Connect View) ---------- */
+  function buildCodeSnippet(kind) {
+    if (kind === "mcp") {
+      return JSON.stringify(
+        {
+          mcpServers: {
+            "korta-muqa": {
+              command: STATE.mcpPath,
+              args: [],
+              env: {},
+            },
+          },
+        },
+        null,
+        2
+      );
+    }
+    if (kind === "curl") {
+      return [
+        "# Запомнить факт с проверкой противоречий",
+        "curl -X POST http://127.0.0.1:7777/api/v1/remember \\",
+        "  -H \"Content-Type: application/json\" \\",
+        "  -d '{\"text\": \"SmartStock использует PostgreSQL\", \"scope\": \"my-project\"}'",
+        "",
+        "# Вспомнить за миллисекунды",
+        "curl -X POST http://127.0.0.1:7777/api/v1/recall \\",
+        "  -H \"Content-Type: application/json\" \\",
+        "  -d '{\"query\": \"SmartStock\", \"scope\": \"my-project\", \"limit\": 8}'",
+      ].join("\n");
+    }
+    return [
+      "import requests",
+      "",
+      "BASE = \"http://127.0.0.1:7777\"",
+      "",
+      "res = requests.post(f\"{BASE}/api/v1/remember\", json={",
+      "    \"text\": \"SmartStock использует PostgreSQL\",",
+      "    \"scope\": \"my-project\",",
+      "}).json()",
+      "print(\"Contradiction:\", res[\"contradiction_detected\"])",
+      "",
+      "mem = requests.post(f\"{BASE}/api/v1/recall\", json={",
+      "    \"query\": \"какая база у SmartStock?\",",
+      "    \"scope\": \"my-project\",",
+      "}).json()",
+      "print(f\"{mem['latency_ms']:.2f} ms:\", mem[\"direct_answer\"][\"answer\"])",
+    ].join("\n");
+  }
+
+  function renderCodeBox() {
+    $("codePreview").textContent = buildCodeSnippet(STATE.codeTab);
+    document.querySelectorAll(".code-tab").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.code === STATE.codeTab);
+    });
+  }
+
+  async function hydrateHealth() {
+    if (window.location.search.includes("portable=1")) return;
+    try {
+      const h = await apiGet("/api/health");
+      if (h && typeof h.mcp_binary_path === "string" && h.mcp_binary_path.trim()) {
+        STATE.mcpPath = h.mcp_binary_path.trim();
+        renderCodeBox();
+      }
+    } catch (_) {}
+  }
+
+  /* ---------- Navigation & Controls ---------- */
+  function switchView(viewName) {
+    STATE.view = viewName;
+    document.querySelectorAll(".nav-tab").forEach((t) => {
+      t.classList.toggle("active", t.dataset.view === viewName);
+    });
+    document.querySelectorAll(".view").forEach((v) => {
+      v.classList.toggle("active", v.id === "view-" + viewName);
+    });
+    if (viewName === "graph") {
+      resizeCanvas();
+      wakeGraphPhysics();
+    } else if (viewName === "overview") {
+      refreshDigest(true);
+    } else if (viewName === "connect") {
+      renderCodeBox();
+    }
+  }
+
+  async function sendAction(payload, okMsg) {
+    if (STATE.actionBusy) return;
+    STATE.actionBusy = true;
+    try {
+      const res = await apiPost("/api/action", payload);
+      if (okMsg) showToast(okMsg);
+      else if (res && res.message) showToast(res.message);
+      await pollState();
+      await refreshDigest(true);
+    } catch (err) {
+      showToast("Ошибка: " + err.message);
+    } finally {
+      STATE.actionBusy = false;
+    }
+  }
+
+  /* ---------- Header & Overview Rendering ---------- */
+  function renderHeader() {
+    const d = STATE.stateData;
+    if (!d) return;
+    STATE.mode = d.mode || "Dormant";
+    STATE.speedMode = d.speed_mode || "overdrive";
+    STATE.activeMission = d.active_mission || null;
+
+    const dot = $("statusDot");
+    dot.className = "status-dot";
+    if (STATE.mode === "ExploringWeb") dot.classList.add("active");
+    else if (STATE.mode === "ScanningHost") dot.classList.add("busy");
+    else if (STATE.mode === "Dreaming") dot.classList.add("dream");
+
+    let label = MODE_RU[STATE.mode] || STATE.mode;
+    if (STATE.mode === "ExploringWeb" && d.topics_per_min > 0) {
+      label += " · " + Number(d.topics_per_min).toFixed(0) + "/мин";
+    }
+    $("statusText").textContent = label;
+
+    const toggleBtn = $("btnToggleRun");
+    if (STATE.mode === "ExploringWeb") {
+      toggleBtn.innerHTML = 'Остановить сеть <span class="meta">вкл</span>';
+    } else {
+      toggleBtn.innerHTML = 'Запустить сеть <span class="meta">выкл</span>';
+    }
+
+    document.querySelectorAll(".speed-opt").forEach((b) => {
+      b.classList.toggle("active", b.dataset.speed === STATE.speedMode);
+    });
+    $("menuMissionMeta").textContent = STATE.activeMission
+      ? STATE.activeMission.slice(0, 18)
+      : "весь мир";
+    $("missionInlineBadge").textContent = STATE.activeMission
+      ? "Фокус: " + STATE.activeMission
+      : "Свободный режим";
+  }
+
+  function renderMetricsAndLogs() {
+    const snap = STATE.snapshot;
+    const d = STATE.stateData;
+    if (!snap || !snap.stats) return;
+    const s = snap.stats;
+    $("mConcepts").textContent = fmtNum(s.concept_count);
+    $("mRelationsNote").textContent = fmtNum(s.relation_count) + " связей · " + fmtNum(s.evidence_count) + " доказательств";
+    $("mVerified").textContent = fmtNum(s.verified_facts);
+    $("mHypNote").textContent = fmtNum(s.hypotheses) + " гипотез";
+    $("mDreamsNote").textContent = fmtNum(s.dream_cycles) + " циклов сна";
+    $("mConflicts").textContent = fmtNum(s.contested_conflicts);
+    $("mSpeedNote").textContent = d && d.busy_task ? d.busy_task.slice(0, 34) : "0% GPU";
+
+    const isEmpty = s.concept_count === 0;
+    $("overviewEmpty").style.display = isEmpty ? "block" : "none";
+    $("overviewContent").style.display = isEmpty ? "none" : "grid";
+
+    // Log drawer
+    const thoughts = snap.recent_thoughts || [];
+    $("thoughtsLog").innerHTML = thoughts.slice(0, 45).map((t) => {
+      const ts = (t.timestamp || "").slice(11, 19);
+      const isConf = t.kind === "conflict" || t.kind === "contradict";
+      return `<div class="log-line${isConf ? " conflict" : ""}"><span class="log-time">${escapeHtml(ts)}</span>${escapeHtml(t.message)}</div>`;
+    }).join("") || `<div class="log-line">Событий пока нет.</div>`;
+
+    const cur = snap.curiosity_queue || [];
+    $("curiosityList").innerHTML = cur.slice(0, 8).map((c) => `
+      <div class="clean-row" style="cursor:pointer;" data-open-concept="${escapeHtml(c.display_name)}">
+        <div class="clean-row-title">${escapeHtml(c.display_name)}</div>
+        <div class="clean-row-sub">${escapeHtml(c.reason)}</div>
+      </div>
+    `).join("") || `<div class="clean-row"><div class="clean-row-sub">Очередь пуста.</div></div>`;
+  }
+
+  function renderDigest() {
+    const dig = STATE.digest;
+    if (!dig) return;
+
+    if (dig.total_concepts > 0) {
+      $("heroSummary").textContent = String(dig.headline || "").replace(/\b(\d{4,})\b/g, (_, n) =>
+        Number(n).toLocaleString("ru-RU")
+      );
+    } else {
+      $("heroSummary").textContent = "Локальный движок памяти на Rust без нагрузки на видеокарту. Запоминает факты, связывает знания и выявляет противоречия.";
+    }
+
+    $("mInferred").textContent = fmtNum(dig.total_inferred || 0);
+
+    // Caught Contradictions Banner (front & center when conflicts exist)
+    const disputes = (dig.open_disputes || []).slice(0, 4);
+    const banner = $("conflictsBanner");
+    if (disputes.length > 0) {
+      banner.style.display = "block";
+      $("conflictsBannerMeta").textContent = disputes.length + " активн.";
+      $("conflictsBannerList").innerHTML = disputes.map((d) =>
+        `<div class="clean-row" style="border-bottom-color:rgba(239,68,68,0.16); color:var(--ink);">${escapeHtml(d)}</div>`
+      ).join("");
+    } else {
+      banner.style.display = "none";
+    }
+
+    // Domains
+    const domains = (dig.domains || []).slice(0, 8);
+    $("domainsMeta").textContent = domains.length ? (domains.length + " активных сфер") : "";
+    $("domainsGrid").innerHTML = domains.map((dom) => {
+      const factsHtml = (dom.key_facts || []).slice(0, 3).map((f) => `<li>${escapeHtml(f)}</li>`).join("");
+      const tagsHtml = (dom.top_concepts || []).slice(0, 4).map((c) =>
+        `<button type="button" class="tag-link" data-open-concept="${escapeHtml(c)}">${escapeHtml(c)}</button>`
+      ).join("");
+      return `
+        <article class="domain-card">
+          <div class="domain-top">
+            <div class="domain-name">${escapeHtml(dom.label_ru)}</div>
+            <div class="domain-count">${fmtNum(dom.concept_count)} · ${fmtNum(dom.verified_count)} факт.</div>
+          </div>
+          ${factsHtml ? `<ul class="domain-facts">${factsHtml}</ul>` : `<div class="clean-row-sub">${escapeHtml(dom.plain_summary)}</div>`}
+          <div class="domain-tags">${tagsHtml}</div>
+        </article>
+      `;
+    }).join("") || `<div class="clean-row-sub">Пока нет накопленных сфер.</div>`;
+
+    // Insights & Own Conclusions combined calmly
+    const insights = (dig.insights || []).slice(0, 4);
+    const concl = (dig.own_conclusions || []).slice(0, 5);
+    $("insightsMeta").textContent = fmtNum(dig.total_insights || 0) + " аналогий";
+    const insHtml = insights.map((ins) => `
+      <div class="clean-row">
+        <div class="clean-row-title">${escapeHtml(ins.title)}</div>
+        <div class="clean-row-sub">${escapeHtml(ins.body)}</div>
+      </div>
+    `).join("");
+    const conclHtml = concl.map((c) => `
+      <div class="clean-row">
+        <div class="clean-row-sub" style="color:var(--ink);">${escapeHtml(c)}</div>
+      </div>
+    `).join("");
+    $("insightsList").innerHTML = (insHtml + conclHtml) || `<div class="clean-row"><div class="clean-row-sub">Запустите цикл сна, чтобы движок вывел новые связи и аналогии.</div></div>`;
+
+    // Experiments
+    const exps = (dig.recent_experiments || []).slice(0, 5);
+    $("experimentsList").innerHTML = exps.map((e) => `
+      <div class="exp-row">
+        <span class="exp-dot${e.verified ? "" : " warn"}"></span>
+        <div style="flex:1; min-width:0;">
+          <div style="color:var(--ink); font-weight:500;">${escapeHtml(e.target)}</div>
+          <div style="color:var(--ink-3); font-size:12px;">${escapeHtml(e.verdict)}</div>
+        </div>
+      </div>
+    `).join("") || `<div class="clean-row"><div class="clean-row-sub">Опыты ещё не запускались. Нажмите «Обновить».</div></div>`;
+
+    // Trusted sources
+    const sources = (dig.trusted_sources || []).slice(0, 6);
+    $("trustList").innerHTML = sources.map((row) => {
+      const host = Array.isArray(row) ? row[0] : row.domain;
+      const score = Array.isArray(row) ? row[1] : row.trust_score;
+      const pct = Math.round(Math.max(0, Math.min(1, Number(score || 0))) * 100);
+      return `
+        <div class="trust-row">
+          <span class="trust-host" title="${escapeHtml(host)}">${escapeHtml(host)}</span>
+          <div class="trust-bar"><div class="trust-fill" style="width:${pct}%"></div></div>
+          <span class="trust-pct">${pct}%</span>
+        </div>
+      `;
+    }).join("") || `<div class="clean-row-sub" style="padding:10px 0;">Статистика источников появится после цикла сна.</div>`;
+  }
+
+  /* ---------- Ask & Verify Form ---------- */
+  function renderAskResult(rep) {
+    const box = $("askResult");
+    const sm = statusMeta(rep.status);
+    const proofs = (rep.proof_chain || []).slice(0, 6).map((p) => {
+      const srcs = (p.sources || []).slice(0, 2).map(sourceLabel).join(", ");
+      return `
+        <li class="proof-item">
+          <span class="proof-stmt">${escapeHtml(p.statement)}</span>
+          <span>${fmtPct(p.truth ? p.truth.confidence : 0)}${srcs ? " · " + escapeHtml(srcs) : ""}</span>
+        </li>
+      `;
+    }).join("");
+    const assocs = (rep.hdc_associations || []).slice(0, 5).map(([name, sim]) =>
+      `<button type="button" class="chip" data-open-concept="${escapeHtml(name)}">${escapeHtml(name)} · ${fmtPct(sim)}</button>`
+    ).join("");
+    const conflicts = (rep.unresolved_conflicts || []).map((c) =>
+      `<div style="margin-top:8px; color:#fca5a5; font-size:12.5px;">Противоречие: ${escapeHtml(c)}</div>`
+    ).join("");
+
+    box.innerHTML = `
+      <div class="result-head">
+        <span class="badge ${sm.cls}">${escapeHtml(sm.label)} · уверенность ${fmtPct(rep.confidence)}</span>
+        <button type="button" class="btn btn-sm btn-ghost" id="btnHideAskResult">Скрыть</button>
+      </div>
+      <p class="result-answer">${escapeHtml(rep.answer || "Нет ответа.")}</p>
+      ${conflicts}
+      ${proofs ? `<ul class="proof-list">${proofs}</ul>` : ""}
+      ${assocs ? `<div class="chip-row">${assocs}</div>` : ""}
+    `;
+    box.classList.add("visible");
+    const hideBtn = $("btnHideAskResult");
+    if (hideBtn) hideBtn.addEventListener("click", () => box.classList.remove("visible"));
+  }
+
+  async function submitAsk(verifyWeb) {
+    const q = $("askInput").value.trim();
+    if (!q) return;
+    const b1 = $("btnAskMem");
+    const b2 = $("btnVerifyWeb");
+    b1.disabled = true;
+    b2.disabled = true;
+    b2.textContent = verifyWeb ? "Проверяю..." : "Проверить по сети";
+    try {
+      const rep = verifyWeb
+        ? await apiPost("/api/verify_claim", { claim: q })
+        : await apiPost("/api/ask", { question: q });
+      renderAskResult(rep);
+      if (verifyWeb) {
+        await pollState();
+        await refreshDigest(true);
+      }
+    } catch (err) {
+      showToast("Ошибка запроса: " + err.message);
+    } finally {
+      b1.disabled = false;
+      b2.disabled = false;
+      b2.textContent = "Проверить по сети";
+    }
+  }
+
+  /* ---------- Connect Playground ---------- */
+  async function runPgRemember(textVal, scopeVal) {
+    const text = (textVal != null ? textVal : $("pgRememberText").value).trim();
+    const scope = (scopeVal != null ? scopeVal : $("pgScope").value).trim() || "default";
+    if (!text) return;
+    $("pgRememberText").value = text;
+    $("pgScope").value = scope;
+    const btn = $("btnPgRemember");
+    btn.disabled = true;
+    try {
+      const data = await apiPost("/api/v1/remember", { text, scope, source: "playground" });
+      const box = $("pgRememberOut");
+      const first = (data.results && data.results[0]) || null;
+      const conflict = Boolean(data.contradiction_detected);
+      box.className = "out-box visible" + (conflict ? " alert" : "");
+      if (conflict) {
+        const warn = (first && first.contradiction_warning) || "Обнаружено противоречие с ранее сохранённым фактом.";
+        box.innerHTML = `
+          <div style="margin-bottom:6px;"><span class="badge conflict">Обнаружено противоречие</span></div>
+          <div style="color:var(--ink);">${escapeHtml(warn)}</div>
+        `;
+      } else {
+        const stmt = first && first.edge
+          ? `${first.edge.subject_name} ${predRu(first.edge.predicate)} ${first.edge.object_name}`
+          : text;
+        box.innerHTML = `
+          <div style="margin-bottom:6px;"><span class="badge verified">Сохранено · ${escapeHtml(scope)}</span></div>
+          <div style="color:var(--ink);">${escapeHtml(stmt)}</div>
+        `;
+      }
+      await pollState();
+    } catch (err) {
+      showToast("Ошибка: " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function runPgRecall(queryVal, scopeVal) {
+    const query = (queryVal != null ? queryVal : $("pgRecallQuery").value).trim();
+    const scope = (scopeVal != null ? scopeVal : $("pgRecallScope").value).trim();
+    if (!query) return;
+    $("pgRecallQuery").value = query;
+    const btn = $("btnPgRecall");
+    btn.disabled = true;
+    try {
+      const payload = { query, limit: 6 };
+      if (scope) payload.scope = scope;
+      const data = await apiPost("/api/v1/recall", payload);
+      const box = $("pgRecallOut");
+      const lat = Number(data.latency_ms || 0).toFixed(2);
+      const ans = (data.direct_answer && data.direct_answer.answer) || "Совпадений не найдено.";
+      const hits = (data.hits || []).slice(0, 4);
+      const hasConflict = hits.some((h) => (h.conflicts || []).length > 0)
+        || ((data.direct_answer && data.direct_answer.unresolved_conflicts) || []).length > 0;
+      box.className = "out-box visible" + (hasConflict ? " alert" : "");
+      const hitsHtml = hits.map((h) => `
+        <div style="padding-top:6px; margin-top:6px; border-top:1px solid var(--border); font-size:12.5px; color:var(--ink-2);">
+          <strong style="color:var(--ink);">${escapeHtml(h.concept)}</strong> · совпадение ${fmtPct(h.score)}
+          ${(h.conflicts || []).map((c) => `<div style="color:#fca5a5; margin-top:2px;">${escapeHtml(c)}</div>`).join("")}
+        </div>
+      `).join("");
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span class="badge ${hasConflict ? "conflict" : "verified"}">${hasConflict ? "Найдено с противоречием" : "Найдено в памяти"}</span>
+          <span style="font-family:var(--font-mono); font-size:11.5px; color:var(--ink-3);">${lat} мс</span>
+        </div>
+        <div style="color:var(--ink); white-space:pre-line;">${escapeHtml(ans)}</div>
+        ${hitsHtml}
+      `;
+    } catch (err) {
+      showToast("Ошибка: " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  /* ---------- Slide-Over Concept Inspector Drawer ---------- */
+  async function openConceptInspector(nameOrNode) {
+    let node = null;
+    if (typeof nameOrNode === "object" && nameOrNode && nameOrNode.display_name) {
+      node = nameOrNode;
+    } else {
+      const target = String(nameOrNode || "").trim();
+      if (!target) return;
+      const snapNodes = (STATE.snapshot && STATE.snapshot.nodes) || [];
+      node = snapNodes.find((n) => n.display_name.toLowerCase() === target.toLowerCase());
+      if (!node) {
+        try {
+          const res = await apiGet("/api/search?q=" + encodeURIComponent(target) + "&limit=5");
+          if (res && res.results && res.results.length) {
+            node = res.results.find((r) => r.display_name.toLowerCase() === target.toLowerCase()) || res.results[0];
+          }
+        } catch (_) {}
+      }
+      if (!node) {
+        showToast("Понятие не найдено: " + target);
+        return;
+      }
+    }
+
+    STATE.selectedNodeId = node.id;
+    const sm = statusMeta(node.status);
+    const edges = ((STATE.snapshot && STATE.snapshot.edges) || []).filter(
+      (e) => e.subject_id === node.id || e.object_id === node.id
+    );
+
+    $("drawerTitle").textContent = node.display_name;
+    const relHtml = edges.slice(0, 18).map((e) => {
+      const isOut = e.subject_id === node.id;
+      const other = isOut ? e.object_name : e.subject_name;
+      const stmt = isOut
+        ? `${predRu(e.predicate)} «${other}»`
+        : `«${other}» ${predRu(e.predicate)} это понятие`;
+      const srcs = (e.sources || []).slice(0, 2).map(sourceLabel).join(", ");
+      return `
+        <div class="clean-row">
+          <div class="clean-row-title" style="cursor:pointer;" data-open-concept="${escapeHtml(other)}">${escapeHtml(stmt)}</div>
+          <div class="clean-row-sub">уверенность ${fmtPct(e.truth ? e.truth.confidence : 0)}${srcs ? " · " + escapeHtml(srcs) : ""}</div>
+          ${e.conflict_note ? `<div style="color:#fca5a5; font-size:12px; margin-top:4px;">${escapeHtml(e.conflict_note)}</div>` : ""}
+        </div>
+      `;
+    }).join("");
+
+    $("drawerBody").innerHTML = `
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <span class="badge ${sm.cls}">${escapeHtml(sm.label)}</span>
+        <span class="badge">${escapeHtml(node.category || "concept")}</span>
+      </div>
+      <p style="margin:0 0 12px; color:var(--ink-2); font-size:13.5px; line-height:1.55;">
+        ${escapeHtml(node.summary || "Подробное описание пока не загружено.")}
+      </p>
+      <div class="meter-row">
+        <div class="meter-box">
+          <div class="meter-label">Правдивость</div>
+          <div class="meter-num">${fmtPct(node.truth ? node.truth.frequency : 0)}</div>
+        </div>
+        <div class="meter-box">
+          <div class="meter-label">Уверенность</div>
+          <div class="meter-num">${fmtPct(node.truth ? node.truth.confidence : 0)}</div>
+        </div>
+      </div>
+      <div class="section-head" style="margin-top:8px;">
+        <h4 class="section-title" style="font-size:13px;">Связи (${edges.length})</h4>
+      </div>
+      <div class="clean-list">${relHtml || `<div class="clean-row"><div class="clean-row-sub">Связи вне видимого среза — спросите о понятии в строке поиска.</div></div>`}</div>
+      <div style="margin-top:20px; padding-top:14px; border-top:1px solid var(--border); display:flex; gap:8px;">
+        <button type="button" class="btn btn-sm" id="btnAskAboutNode">Спросить память</button>
+        <button type="button" class="btn btn-sm btn-danger" id="btnForgetNode">Удалить из памяти</button>
+      </div>
+    `;
+
+    $("btnAskAboutNode").addEventListener("click", () => {
+      closeDrawer();
+      switchView("overview");
+      $("askInput").value = "Что такое " + node.display_name + "?";
+      submitAsk(false);
+    });
+    $("btnForgetNode").addEventListener("click", async () => {
+      try {
+        await apiPost("/api/v1/forget", { concept: node.display_name });
+        showToast("Удалено из памяти: " + node.display_name);
+        closeDrawer();
+        await pollState();
+        await refreshDigest(true);
+      } catch (err) {
+        showToast("Ошибка удаления: " + err.message);
+      }
+    });
+
+    $("drawerBackdrop").classList.add("open");
+    $("nodeDrawer").classList.add("open");
+    $("nodeDrawer").setAttribute("aria-hidden", "false");
+  }
+
+  function closeDrawer() {
+    $("drawerBackdrop").classList.remove("open");
+    $("nodeDrawer").classList.remove("open");
+    $("nodeDrawer").setAttribute("aria-hidden", "true");
+  }
+
+  /* ---------- Full-Bleed Canvas 2D Force Graph ---------- */
+  const GRAPH = {
+    nodes: [],
+    nodeMap: new Map(),
+    edges: [],
+    camX: 0,
+    camY: 0,
+    zoom: 1,
+    dragging: false,
+    dragStartX: 0,
+    dragStartY: 0,
+    camStartX: 0,
+    camStartY: 0,
+    hovered: null,
+    energy: 1,
+    rafId: null,
+    w: 800,
+    h: 600,
+    dpr: 1,
+  };
+
+  function resizeCanvas() {
+    const canvas = $("graphCanvas");
+    if (!canvas) return;
+    const rect = canvas.parentElement.getBoundingClientRect();
+    GRAPH.w = Math.max(300, rect.width);
+    GRAPH.h = Math.max(300, rect.height);
+    GRAPH.dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(GRAPH.w * GRAPH.dpr);
+    canvas.height = Math.round(GRAPH.h * GRAPH.dpr);
+    drawGraph();
+  }
+
+  function syncGraphData(snap) {
+    const rawNodes = (snap && snap.nodes) || [];
+    const rawEdges = (snap && snap.edges) || [];
+    const nextMap = new Map();
+    const nextNodes = [];
+    let added = false;
+
+    for (let i = 0; i < rawNodes.length; i++) {
+      const rn = rawNodes[i];
+      const existing = GRAPH.nodeMap.get(rn.id);
+      if (existing) {
+        existing.data = rn;
+        nextMap.set(rn.id, existing);
+        nextNodes.push(existing);
+      } else {
+        added = true;
+        const angle = (i * 2.399963) % (Math.PI * 2);
+        const radius = 38 + Math.sqrt(i + 1) * 26;
+        const item = {
+          id: rn.id,
+          data: rn,
+          x: Math.cos(angle) * radius,
+          y: Math.sin(angle) * radius,
+          vx: 0,
+          vy: 0,
+          deg: 0,
+        };
+        nextMap.set(rn.id, item);
+        nextNodes.push(item);
+      }
+    }
+
+    const validEdges = [];
+    for (const e of rawEdges) {
+      const a = nextMap.get(e.subject_id);
+      const b = nextMap.get(e.object_id);
+      if (a && b && a !== b) {
+        a.deg++;
+        b.deg++;
+        validEdges.push({ a, b, data: e });
+      }
+    }
+
+    GRAPH.nodes = nextNodes;
+    GRAPH.nodeMap = nextMap;
+    GRAPH.edges = validEdges;
+    $("graphCountLabel").textContent = "Показано " + nextNodes.length + " из " + fmtNum(snap && snap.stats ? snap.stats.concept_count : nextNodes.length);
+
+    if (added && STATE.view === "graph") {
+      wakeGraphPhysics();
+    } else if (STATE.view === "graph") {
+      drawGraph();
+    }
+  }
+
+  function wakeGraphPhysics() {
+    GRAPH.energy = 1.0;
+    if (!GRAPH.rafId) {
+      GRAPH.rafId = requestAnimationFrame(tickGraph);
+    }
+  }
+
+  function tickGraph() {
+    GRAPH.rafId = null;
+    if (STATE.view !== "graph") return;
+
+    const nodes = GRAPH.nodes;
+    const n = nodes.length;
+    if (n > 1 && GRAPH.energy > 0.015) {
+      const repulse = 1100;
+      const step = n > 180 ? 2 : 1;
+      for (let i = 0; i < n; i++) {
+        const a = nodes[i];
+        a.vx += -a.x * 0.0018;
+        a.vy += -a.y * 0.0018;
+        for (let j = i + 1; j < n; j += step) {
+          const b = nodes[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const d2 = dx * dx + dy * dy + 42;
+          const f = (repulse * step) / d2;
+          const fx = dx * f * 0.014;
+          const fy = dy * f * 0.014;
+          a.vx += fx;
+          a.vy += fy;
+          b.vx -= fx;
+          b.vy -= fy;
+        }
+      }
+      for (const e of GRAPH.edges) {
+        const dx = e.b.x - e.a.x;
+        const dy = e.b.y - e.a.y;
+        const d = Math.sqrt(dx * dx + dy * dy) + 0.01;
+        const pull = (d - 78) * 0.0045;
+        const fx = (dx / d) * pull;
+        const fy = (dy / d) * pull;
+        e.a.vx += fx;
+        e.a.vy += fy;
+        e.b.vx -= fx;
+        e.b.vy -= fy;
+      }
+      let moved = 0;
+      for (const node of nodes) {
+        node.vx *= 0.82;
+        node.vy *= 0.82;
+        node.x += node.vx;
+        node.y += node.vy;
+        moved += Math.abs(node.vx) + Math.abs(node.vy);
+      }
+      GRAPH.energy = Math.min(GRAPH.energy * 0.96, moved / Math.max(1, n));
+    }
+
+    drawGraph();
+    if (GRAPH.energy > 0.015) {
+      GRAPH.rafId = requestAnimationFrame(tickGraph);
+    }
+  }
+
+  function screenToWorld(sx, sy) {
+    return {
+      x: (sx - GRAPH.w / 2) / GRAPH.zoom + GRAPH.camX,
+      y: (sy - GRAPH.h / 2) / GRAPH.zoom + GRAPH.camY,
+    };
+  }
+
+  function drawGraph() {
+    const canvas = $("graphCanvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    ctx.save();
+    ctx.setTransform(GRAPH.dpr, 0, 0, GRAPH.dpr, 0, 0);
+    ctx.fillStyle = "#09090b";
+    ctx.fillRect(0, 0, GRAPH.w, GRAPH.h);
+
+    ctx.translate(GRAPH.w / 2, GRAPH.h / 2);
+    ctx.scale(GRAPH.zoom, GRAPH.zoom);
+    ctx.translate(-GRAPH.camX, -GRAPH.camY);
+
+    // Subtle hairline edges
+    ctx.lineWidth = 0.8 / GRAPH.zoom;
+    for (const e of GRAPH.edges) {
+      const isHi = GRAPH.hovered && (e.a === GRAPH.hovered || e.b === GRAPH.hovered);
+      ctx.strokeStyle = e.data.status === "ContestedConflict"
+        ? "rgba(239, 68, 68, 0.42)"
+        : (isHi ? "rgba(244, 244, 245, 0.55)" : "rgba(113, 113, 122, 0.2)");
+      ctx.beginPath();
+      ctx.moveTo(e.a.x, e.a.y);
+      ctx.lineTo(e.b.x, e.b.y);
+      ctx.stroke();
+    }
+
+    // Nodes + collision-free crisp labels
+    const showAllLabels = GRAPH.zoom >= 1.25;
+    const labelCandidates = [];
+    for (const n of GRAPH.nodes) {
+      const r = Math.min(10, 3.2 + Math.sqrt(n.deg + 1) * 1.15);
+      const col = statusMeta(n.data.status).color;
+      const isSel = n.id === STATE.selectedNodeId || n === GRAPH.hovered;
+
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.fill();
+
+      if (isSel) {
+        ctx.lineWidth = 1.6 / GRAPH.zoom;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+      }
+
+      if (isSel || showAllLabels || n.deg >= 7) {
+        labelCandidates.push({ n, r, isSel, prio: (isSel ? 10000 : 0) + n.deg });
+      }
+    }
+
+    labelCandidates.sort((a, b) => b.prio - a.prio);
+    const placedBoxes = [];
+    const fontPx = 11 / GRAPH.zoom;
+    ctx.font = fontPx + "px Inter, Segoe UI, sans-serif";
+    for (const item of labelCandidates) {
+      const raw = item.n.data.display_name || "";
+      const txt = raw.length > 24 ? raw.slice(0, 23).trimEnd() + "…" : raw;
+      const lx = item.n.x + item.r + 4 / GRAPH.zoom;
+      const ly = item.n.y + 3.5 / GRAPH.zoom;
+      const tw = ctx.measureText(txt).width;
+      const th = fontPx * 1.25;
+      const pad = 4 / GRAPH.zoom;
+      const box = { x1: lx - pad, y1: ly - th, x2: lx + tw + pad, y2: ly + pad };
+
+      if (!item.isSel) {
+        let collides = false;
+        for (const b of placedBoxes) {
+          if (box.x1 < b.x2 && box.x2 > b.x1 && box.y1 < b.y2 && box.y2 > b.y1) {
+            collides = true;
+            break;
+          }
+        }
+        if (collides) continue;
+      }
+      placedBoxes.push(box);
+      ctx.fillStyle = item.isSel ? "#ffffff" : "rgba(228, 228, 231, 0.82)";
+      ctx.fillText(txt, lx, ly);
+    }
+
+    ctx.restore();
+  }
+
+  function findNodeAt(sx, sy) {
+    const p = screenToWorld(sx, sy);
+    let best = null;
+    let bestDist = 14 / GRAPH.zoom;
+    for (const n of GRAPH.nodes) {
+      const d = Math.hypot(n.x - p.x, n.y - p.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = n;
+      }
+    }
+    return best;
+  }
+
+  function focusNode(nodeId) {
+    const n = GRAPH.nodeMap.get(nodeId);
+    if (!n) return false;
+    GRAPH.camX = n.x;
+    GRAPH.camY = n.y;
+    GRAPH.zoom = Math.max(GRAPH.zoom, 1.35);
+    STATE.selectedNodeId = nodeId;
+    drawGraph();
+    return true;
+  }
+
+  /* ---------- Polling ---------- */
+  async function pollState() {
+    try {
+      const data = await apiGet("/api/state");
+      STATE.stateData = data;
+      STATE.snapshot = data.snapshot;
+      renderHeader();
+      renderMetricsAndLogs();
+      syncGraphData(data.snapshot);
+    } catch (_) {}
+  }
+
+  async function refreshDigest(force) {
+    const now = Date.now();
+    if (!force && now - STATE.lastDigestTs < 2600) return;
+    STATE.lastDigestTs = now;
+    try {
+      STATE.digest = await apiGet("/api/digest");
+      renderDigest();
+    } catch (_) {}
+  }
+
+  /* ---------- Wiring ---------- */
+  document.querySelectorAll(".nav-tab").forEach((btn) => {
+    btn.addEventListener("click", () => switchView(btn.dataset.view));
+  });
+
+  $("btnQuickRemember").addEventListener("click", () => {
+    $("qrOut").className = "out-box";
+    $("rememberModal").classList.add("open");
+    $("qrText").focus();
+  });
+  $("btnQrCancel").addEventListener("click", () => $("rememberModal").classList.remove("open"));
+  $("quickRememberForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = $("qrText").value.trim();
+    const scope = $("qrScope").value.trim() || "default";
+    if (!text) return;
+    const btn = $("btnQrSubmit");
+    btn.disabled = true;
+    try {
+      const data = await apiPost("/api/v1/remember", { text, scope, source: "ui" });
+      const first = (data.results && data.results[0]) || null;
+      const conflict = Boolean(data.contradiction_detected);
+      const out = $("qrOut");
+      out.className = "out-box visible" + (conflict ? " alert" : "");
+      if (conflict) {
+        out.innerHTML = `<div style="margin-bottom:4px;"><span class="badge conflict">Обнаружено противоречие</span></div><div>${escapeHtml((first && first.contradiction_warning) || "Факт спорит с ранее сохранённой записью.")}</div>`;
+      } else {
+        out.innerHTML = `<div style="margin-bottom:4px;"><span class="badge verified">Сохранено в память</span></div><div>${escapeHtml(text)}</div>`;
+        $("qrText").value = "";
+      }
+      await pollState();
+      await refreshDigest(true);
+    } catch (err) {
+      showToast("Ошибка: " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("btnToggleRun").addEventListener("click", () => {
+    menuEl.classList.remove("open");
+    if (STATE.mode === "ExploringWeb") sendAction({ action: "pause" }, "Изучение сети поставлено на паузу");
+    else sendAction({ action: "start_web" }, "Изучение открытой сети запущено");
+  });
+
+  const menuBtn = $("btnMenu");
+  const menuEl = $("actionsMenu");
+  menuBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = !menuEl.classList.contains("open");
+    menuEl.classList.toggle("open", open);
+    menuBtn.setAttribute("aria-expanded", String(open));
+    STATE.resetConfirm = false;
+    $("actReset").textContent = "Сбросить базу в 0";
+  });
+  document.addEventListener("click", () => {
+    menuEl.classList.remove("open");
+    menuBtn.setAttribute("aria-expanded", "false");
+  });
+  menuEl.addEventListener("click", (e) => e.stopPropagation());
+
+  $("actScanPc").addEventListener("click", () => {
+    menuEl.classList.remove("open");
+    sendAction({ action: "scan_pc" }, "Сканирование локального ПК запущено");
+  });
+  $("actRunLab").addEventListener("click", () => {
+    menuEl.classList.remove("open");
+    sendAction({ action: "run_lab" });
+  });
+  $("btnInlineLab").addEventListener("click", () => sendAction({ action: "run_lab" }));
+  $("actDream").addEventListener("click", () => {
+    menuEl.classList.remove("open");
+    sendAction({ action: "dream" }, "Цикл сна завершён");
+  });
+  $("actMission").addEventListener("click", () => {
+    menuEl.classList.remove("open");
+    $("missionInput").value = STATE.activeMission || "";
+    $("missionModal").classList.add("open");
+    $("missionInput").focus();
+  });
+  document.querySelectorAll(".speed-opt").forEach((b) => {
+    b.addEventListener("click", () => {
+      sendAction({ action: "set_speed", speed: b.dataset.speed }, "Скорость обновлена");
+    });
+  });
+  $("actReset").addEventListener("click", () => {
+    if (!STATE.resetConfirm) {
+      STATE.resetConfirm = true;
+      $("actReset").textContent = "Подтвердить сброс в 0";
+      return;
+    }
+    STATE.resetConfirm = false;
+    menuEl.classList.remove("open");
+    sendAction({ action: "reset" }, "База очищена до 0");
+  });
+
+  // Mission modal
+  $("btnMissionCancel").addEventListener("click", () => $("missionModal").classList.remove("open"));
+  $("btnMissionClear").addEventListener("click", () => {
+    $("missionModal").classList.remove("open");
+    sendAction({ action: "set_mission", mission: "" }, "Включён свободный режим");
+  });
+  $("btnMissionSave").addEventListener("click", () => {
+    const val = $("missionInput").value.trim();
+    $("missionModal").classList.remove("open");
+    sendAction({ action: "set_mission", mission: val }, val ? "Фокус задан: " + val : "Включён свободный режим");
+  });
+
+  // Empty state buttons
+  $("btnEmptyScan").addEventListener("click", () => sendAction({ action: "scan_pc" }, "Сканирование ПК запущено"));
+  $("btnEmptyConnect").addEventListener("click", () => switchView("connect"));
+  $("btnEmptyDemo").addEventListener("click", () => {
+    switchView("connect");
+    runPgRemember("SmartStock использует PostgreSQL", "my-project");
+  });
+
+  // Ask & Verify
+  $("askForm").addEventListener("submit", (e) => { e.preventDefault(); submitAsk(false); });
+  $("btnVerifyWeb").addEventListener("click", () => submitAsk(true));
+
+  // Log disclosure
+  $("btnToggleLog").addEventListener("click", () => {
+    STATE.logOpen = !STATE.logOpen;
+    $("logDrawerBody").classList.toggle("open", STATE.logOpen);
+    $("btnToggleLog").setAttribute("aria-expanded", String(STATE.logOpen));
+    $("logToggleArrow").textContent = STATE.logOpen ? "Скрыть" : "Показать";
+  });
+
+  // Connect Playground
+  $("pgRememberForm").addEventListener("submit", (e) => { e.preventDefault(); runPgRemember(); });
+  $("pgRecallForm").addEventListener("submit", (e) => { e.preventDefault(); runPgRecall(); });
+  $("demoStep1").addEventListener("click", () => runPgRemember("SmartStock использует PostgreSQL", "my-project"));
+  $("demoStep2").addEventListener("click", () => runPgRemember("SmartStock не использует PostgreSQL", "my-project"));
+  $("demoStep3").addEventListener("click", () => runPgRecall("какая база у SmartStock?", "my-project"));
+
+  document.querySelectorAll(".code-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      STATE.codeTab = btn.dataset.code;
+      renderCodeBox();
+    });
+  });
+  $("btnCopyCode").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText($("codePreview").textContent);
+      showToast("Скопировано в буфер обмена");
+    } catch (_) {
+      showToast("Выделите и скопируйте блок вручную");
+    }
+  });
+
+  // Concept Drawer clicks (event delegation)
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-open-concept]");
+    if (el) {
+      openConceptInspector(el.dataset.openConcept);
+    }
+  });
+  $("btnCloseDrawer").addEventListener("click", closeDrawer);
+  $("drawerBackdrop").addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeDrawer();
+      $("missionModal").classList.remove("open");
+      $("rememberModal").classList.remove("open");
+      menuEl.classList.remove("open");
+    }
+  });
+
+  // Graph interactions
+  const canvas = $("graphCanvas");
+  canvas.addEventListener("mousedown", (e) => {
+    GRAPH.dragging = true;
+    GRAPH.dragStartX = e.clientX;
+    GRAPH.dragStartY = e.clientY;
+    GRAPH.camStartX = GRAPH.camX;
+    GRAPH.camStartY = GRAPH.camY;
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (STATE.view !== "graph") return;
+    if (GRAPH.dragging) {
+      GRAPH.camX = GRAPH.camStartX - (e.clientX - GRAPH.dragStartX) / GRAPH.zoom;
+      GRAPH.camY = GRAPH.camStartY - (e.clientY - GRAPH.dragStartY) / GRAPH.zoom;
+      drawGraph();
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const hit = findNodeAt(sx, sy);
+    if (hit !== GRAPH.hovered) {
+      GRAPH.hovered = hit;
+      drawGraph();
+    }
+    const tip = $("graphTooltip");
+    if (hit) {
+      tip.textContent = hit.data.display_name + " · " + statusMeta(hit.data.status).label;
+      tip.style.left = Math.min(GRAPH.w - 220, sx + 14) + "px";
+      tip.style.top = Math.max(12, sy - 10) + "px";
+      tip.style.display = "block";
+    } else {
+      tip.style.display = "none";
+    }
+  });
+  window.addEventListener("mouseup", (e) => {
+    if (!GRAPH.dragging) return;
+    const moved = Math.hypot(e.clientX - GRAPH.dragStartX, e.clientY - GRAPH.dragStartY);
+    GRAPH.dragging = false;
+    if (moved < 5 && STATE.view === "graph") {
+      const rect = canvas.getBoundingClientRect();
+      const hit = findNodeAt(e.clientX - rect.left, e.clientY - rect.top);
+      if (hit) openConceptInspector(hit.data);
+    }
+  });
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.14 : 0.88;
+    GRAPH.zoom = Math.max(0.22, Math.min(4.0, GRAPH.zoom * factor));
+    drawGraph();
+  }, { passive: false });
+
+  $("btnZoomIn").addEventListener("click", () => { GRAPH.zoom = Math.min(4, GRAPH.zoom * 1.22); drawGraph(); });
+  $("btnZoomOut").addEventListener("click", () => { GRAPH.zoom = Math.max(0.22, GRAPH.zoom * 0.82); drawGraph(); });
+  $("btnZoomReset").addEventListener("click", () => { GRAPH.camX = 0; GRAPH.camY = 0; GRAPH.zoom = 1; drawGraph(); });
+  window.addEventListener("resize", () => { if (STATE.view === "graph") resizeCanvas(); });
+
+  // Full-DB Search in Graph view
+  let searchTimer = null;
+  $("graphSearch").addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    const q = $("graphSearch").value.trim();
+    const box = $("graphSearchResults");
+    if (q.length < 2) {
+      box.classList.remove("open");
+      return;
+    }
+    searchTimer = setTimeout(async () => {
+      try {
+        const res = await apiGet("/api/search?q=" + encodeURIComponent(q) + "&limit=12");
+        const items = (res && res.results) || [];
+        if (!items.length) {
+          box.innerHTML = `<div class="search-item" style="color:var(--ink-3);">Ничего не найдено</div>`;
+        } else {
+          box.innerHTML = items.map((item) => `
+            <div class="search-item" data-pick-id="${item.id}" data-pick-name="${escapeHtml(item.display_name)}">
+              <span>${escapeHtml(item.display_name)}</span>
+              <span style="color:var(--ink-3); font-size:11.5px;">${fmtPct(item.truth ? item.truth.confidence : 0)}</span>
+            </div>
+          `).join("");
+        }
+        box.classList.add("open");
+      } catch (_) {}
+    }, 180);
+  });
+  $("graphSearchResults").addEventListener("click", (e) => {
+    const row = e.target.closest(".search-item[data-pick-name]");
+    if (!row) return;
+    $("graphSearchResults").classList.remove("open");
+    const id = Number(row.dataset.pickId);
+    focusNode(id);
+    openConceptInspector(row.dataset.pickName);
+  });
+
+  // Boot
+  renderCodeBox();
+  hydrateHealth();
+  pollState().then(() => refreshDigest(true));
+  setInterval(pollState, 1600);
+  setInterval(() => {
+    if (STATE.view === "overview") refreshDigest(false);
+  }, 3500);
+})();
+</script>
+</body>
+</html>
