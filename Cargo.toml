@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/muqa-core",
+    "crates/muqa-sensors",
+    "apps/muqa-server",
+    "apps/muqa-mcp",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+authors = ["KORTA-MUQA Project"]
+license = "MIT"
+
+[workspace.dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sysinfo = "0.31"
+tiny_http = "0.12"
+ureq = { version = "2.10", features = ["json"] }
+urlencoding = "2.1"
+dirs = "5.0"

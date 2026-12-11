@@ -1,0 +1,17 @@
+# Rust build artifacts
+/target
+Cargo.lock.bak
+
+# Local SQLite memory databases & logs (NEVER commit user memory)
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Local personal Windows launcher & scratch
+Запустить_KORTA_MUQA.cmd
+.taste-skill/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
